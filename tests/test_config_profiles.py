@@ -14,13 +14,10 @@ def test_default_config_and_profiles():
     assert profiles.from_image_size((1536, 1024)).max_bits == 7864
     assert profiles.from_image_size((1536, 1024)).latent_shape == (16, 128, 192)
     assert profiles.from_image_size((1024, 1536)).latent_shape == (16, 192, 128)
-    assert config.model.original_vae.config == Path("D:/URIS/PipeLine/Weights/vae_config.json")
-    assert config.model.original_vae.weights == Path(
-        "D:/URIS/PipeLine/Weights/StableDiffusion3VAE.safetensors"
-    )
-    assert config.model.modified_encoder.weights == Path(
-        "D:/URIS/PipeLine/Weights/FineTurnEncoder.pth"
-    )
+    weights = Path(__file__).resolve().parents[1] / "Weights"
+    assert config.model.original_vae.config == weights / "vae_config.json"
+    assert config.model.original_vae.weights == weights / "StableDiffusion3VAE.safetensors"
+    assert config.model.modified_encoder.weights == weights / "FineTurnEncoder.pth"
     assert config.testing.payload_utilization == 0.5
     assert config.testing.max_images is None
 

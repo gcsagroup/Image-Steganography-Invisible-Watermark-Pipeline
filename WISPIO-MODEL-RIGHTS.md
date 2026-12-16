@@ -25,3 +25,9 @@ Wispio 1.0.0 的测试分发、TestFlight、App Store 和 Apple 专供该 App �
 - **基础权重。** 上表基础 VAE 的大小和 SHA-256 与 Stability AI 发布的 SD3.5 Large、Medium 及 Large Turbo 中的 VAE 一致。相同文件出现在多个发行版本中，仍需由获取方确认当时的来源、接受的具体许可版本及适用资格。如适用所引 Large 版本的社区许可，商用须注册并核实收入条件，分发须提供许可副本、保留 Notice 并按条款展示 “Powered by Stability AI”。微调和格式转换的修改应在声明中说明。另有商业授权时，应确认其覆盖移动端衍生权重的分发。[Large 权重](https://huggingface.co/stabilityai/stable-diffusion-3.5-large/blob/ceddf0a7fdf2064ea28e2213e3b84e4afa170a0f/vae/diffusion_pytorch_model.safetensors) · [Medium 权重](https://huggingface.co/stabilityai/stable-diffusion-3.5-medium/blob/b940f670f0eda2d07fbb75229e779da1ad11eb80/vae/diffusion_pytorch_model.safetensors) · [Large Turbo 权重](https://huggingface.co/stabilityai/stable-diffusion-3.5-large-turbo/blob/ec07796fc06b096cc56de9762974a28f4c632eda/vae/diffusion_pytorch_model.safetensors) · [该版本随附的 Stability AI 许可](https://huggingface.co/stabilityai/stable-diffusion-3.5-large/blob/ceddf0a7fdf2064ea28e2213e3b84e4afa170a0f/LICENSE.md)
 - **代码与微调部分。** GCSA 的书面确认只覆盖其有权许可的贡献。微调训练所用基础权重、数据来源及其他贡献者的授权仍需记录到对应转换件。训练时使用的第三方库和引用代码应保留各自声明。
 - **稳定图。** 上游 README 记载 `Weights/stability_1024x1024.npz` 由 ALASKA2 数据计算。数据发布方标注 CC BY-NC-ND，并说明商用及分发基于其材料制作的内容须事先获作者许可。现有记录未提供覆盖这张图及 `vae-invisible-v1-1024-stability.json` 的例外许可。发行前应取得覆盖这两项产物及用途的书面依据，或用权利明确的数据重新生成、验证并登记新摘要。[稳定图来源](https://github.com/gcsagroup/Image-Steganography-Invisible-Watermark-Pipeline/blob/9f126633893651140b0821f23dda1b848d6bdcfd/README.md#L235) · [ALASKA2 发布方条款](https://alaska.utt.fr/)
+
+## Hugging Face 分发核查
+
+使用 `analytic_band` 并将稳定图目录指向空目录，已在 CPU 上验证 PNG 嵌入和提取。这种方式可省去 ALASKA2 稳定图，但仍使用基础 VAE 和微调编码器，已有图片提取仍需匹配原嵌入配置。
+
+在确认基础权重对应的许可版本、微调数据和衍生权重分发依据前，暂缓将这两份权重同步到 Hugging Face。更换稳定图策略不改变这些权重的许可范围。

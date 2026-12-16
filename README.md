@@ -52,13 +52,13 @@ PNG/JPEG 隐写图像 ──> 微调编码器 ──> latent ──> 相同位�
 ## 项目结构
 
 ```text
-PipeLine/
+./
 ├── Config/
 │   └── config.yaml                 # 唯一配置文件，中英文注释
 ├── Weights/
 │   ├── vae_config.json              # 原生 VAE 结构配置
-│   ├── diffusion_pytorch_model.safetensors # 原生 VAE 权重
-│   ├── encoder_final.pth            # 微调后的独立提取编码器
+│   ├── StableDiffusion3VAE.safetensors # 原生 VAE 权重
+│   ├── FineTurnEncoder.pth            # 微调后的独立提取编码器
 │   ├── stability_*.npz              # 压缩稳定性得分图
 ├── Stego/                           # 默认隐写 PNG 输出目录
 ├── Test/
@@ -86,28 +86,28 @@ PipeLine/
 
 ## 模型权重与作用
 
-正式 Pipeline 的模型文件位于 `PipeLine/Weights/`，配置默认直接从该目录加载：
+正式 Pipeline 的模型文件位于 `./Weights/`，配置默认直接从该目录加载：
 
 ```text
-PipeLine/Weights/vae_config.json
-PipeLine/Weights/diffusion_pytorch_model.safetensors
-PipeLine/Weights/encoder_final.pth
+./Weights/vae_config.json
+./Weights/StableDiffusion3VAE.safetensors
+./Weights/FineTurnEncoder.pth
 ```
 
-路径可在 `Config/config.yaml` 的 `model.original_vae` 和 `model.modified_encoder` 中修改；相对路径以 `PipeLine/` 为基准解析。
+路径可在 `Config/config.yaml` 的 `model.original_vae` 和 `model.modified_encoder` 中修改；相对路径以 `./` 为基准解析。
 
 两个模型在链路中的职责不同：
 
 | 模型 | 文件 | 作用 |
 | --- | --- | --- |
-| 原生 VAE | `vae_config.json` + `diffusion_pytorch_model.safetensors` | 嵌入前将载体 RGB 图像编码为 latent；DCT 嵌入完成后再将 stego latent 解码为 PNG 隐写图像 |
-| 微调后的独立编码器 | `encoder_final.pth` | 提取时将 PNG/JPEG 隐写图像重新编码为 latent，使后续 DCT 判决、头部恢复和 ECC 解码能够提取秘密 |
+| 原生 VAE | `vae_config.json` + `StableDiffusion3VAE.safetensors` | 嵌入前将载体 RGB 图像编码为 latent；DCT 嵌入完成后再将 stego latent 解码为 PNG 隐写图像 |
+| 微调后的独立编码器 | `FineTurnEncoder.pth` | 提取时将 PNG/JPEG 隐写图像重新编码为 latent，使后续 DCT 判决、头部恢复和 ECC 解码能够提取秘密 |
 
 ### 权重存储精度与 FP32 upcast
 
-经实际逐张量检查，`diffusion_pytorch_model.safetensors` 的 244 个张量均以 **BF16** 保存。BF16 只是减小 checkpoint 体积的存储形式；加载时由 Pipeline 构建 FP32 模型并把权重上转换到 FP32，后续 VAE 推理也保持 FP32，以取得当前项目的最佳效果。
+经实际逐张量检查，`StableDiffusion3VAE.safetensors` 的 244 个张量均以 **BF16** 保存。BF16 只是减小 checkpoint 体积的存储形式；加载时由 Pipeline 构建 FP32 模型并把权重上转换到 FP32，后续 VAE 推理也保持 FP32，以取得当前项目的最佳效果。
 
-当前仓库中的 `encoder_final.pth` 经检查包含 106 个 **FP32** 张量，本身已是 FP32，并非 BF16。Pipeline 仍显式按 `model.dtype: float32` 加载它。若未来将微调编码器另存为 BF16，也必须在加载后上转换为 FP32，再引用本项目的 FP32 评测结论。这里以文件实际 dtype 为准，不将当前编码器错误标注为 BF16。
+当前发行版中的 `FineTurnEncoder.pth` 经检查包含 106 个 **FP32** 张量，本身已是 FP32，并非 BF16。Pipeline 仍显式按 `model.dtype: float32` 加载它。若未来将微调编码器另存为 BF16，也必须在加载后上转换为 FP32，再引用本项目的 FP32 评测结论。这里以文件实际 dtype 为准，不将当前编码器错误标注为 BF16。
 
 两个复制后的权重已与原始 `Weights/` 文件进行 SHA-256 一致性校验，内容保持不变。
 
@@ -116,9 +116,11 @@ PipeLine/Weights/encoder_final.pth
 
 推荐使用支持 CUDA 的 PyTorch 环境。项目已按本机 Conda `base` 环境进行测试：
 
-```powershell
-conda activate base
-python -m pip install -r PipeLine/requirements.txt
+请在仓库根目录执行以下命令。两个权重文件需从 GitHub Release 单独下载，请先核对[第三方权重的许可与来源](WISPIO-MODEL-RIGHTS.md)。如需避开 ALASKA2 稳定图，将配置的 `stability.map_matching.strategy` 设为 `analytic_band`，并将 `stability.output_dir` 指向空目录。嵌入与提取必须使用相同策略，已有图片请保留原配置。
+
+```sh
+python -m pip install -r requirements.txt
+gh release download VAE -R gcsagroup/Image-Steganography-Invisible-Watermark-Pipeline -D Weights
 ```
 
 主要依赖包括 PyTorch、Diffusers、Safetensors、SciPy、Pillow、PyYAML、scikit-image 和 LPIPS。若使用 GPU，请先安装与本机 CUDA 驱动匹配的 PyTorch 版本。
@@ -236,7 +238,7 @@ effective_capacity = min(pixel_budget, selected_DCT_capacity)
 
 > **当前 1024×1024 稳定图的数据域限制（重要）**
 >
-> 当前随项目提供的 `PipeLine/Weights/stability_1024x1024.npz` 基于 **Alaska2 数据集**计算得到。该数据集样本的原始分辨率和图像质量相对有限，其内容风格、纹理分布、压缩特征与真实业务图片可能存在明显差异。因此，这张稳定图只能作为已有实验先验或缺少目标数据时的回退基线，不能视为适用于所有图片的通用稳定性指标。
+> 当前随项目提供的 `./Weights/stability_1024x1024.npz` 基于 **Alaska2 数据集**计算得到。该数据集样本的原始分辨率和图像质量相对有限，其内容风格、纹理分布、压缩特征与真实业务图片可能存在明显差异。因此，这张稳定图只能作为已有实验先验或缺少目标数据时的回退基线，不能视为适用于所有图片的通用稳定性指标。
 >
 > 当它被直接用于其他数据域，或经 `normalized_interpolation` 扩展到不同分辨率和宽高比时，选出的 DCT 位置可能并非目标图片中真正稳定的位置。这既可能降低 PNG/JPEG 下的秘密提取精度、增加头部或 Payload CRC 错误，也可能把较强修改施加到视觉敏感区域，从而降低 PSNR、SSIM、LPIPS 等图像质量表现。
 
@@ -261,7 +263,7 @@ effective_capacity = min(pixel_budget, selected_DCT_capacity)
 
 ### `normalized_interpolation`
 
-优先加载严格对应的稳定图。若不存在，则综合宽高比差异和面积差异，从 `PipeLine/Weights/` 中选择最接近的稳定图，并插值到目标 latent 尺寸。该模式适合分辨率和比例不固定的输入，也是当前默认策略。
+优先加载严格对应的稳定图。若不存在，则综合宽高比差异和面积差异，从 `./Weights/` 中选择最接近的稳定图，并插值到目标 latent 尺寸。该模式适合分辨率和比例不固定的输入，也是当前默认策略。
 
 插值只是工程回退方案，不能等价于针对目标分辨率预计算的稳定图。对于高可靠性需求，应逐步补充常用分辨率的原生稳定图并复测。
 
@@ -342,7 +344,7 @@ for attack in evaluation.jpeg_results:
     print(attack.quality, attack.raw_bit_accuracy, attack.post_ecc_bit_accuracy)
 ```
 
-默认隐写图像保存到 `PipeLine/Stego/`，格式始终为 PNG，避免保存阶段引入额外有损压缩。
+默认隐写图像保存到 `./Stego/`，格式始终为 PNG，避免保存阶段引入额外有损压缩。
 
 ### 分阶段预处理
 
@@ -404,7 +406,7 @@ python -m PipeLine.cli embed --image cover.png --bits "0100100001101001"
 ### 提取
 
 ```powershell
-python -m PipeLine.cli extract --image PipeLine/Stego/example.png
+python -m PipeLine.cli extract --image ./Stego/example.png
 ```
 
 ### 评估已有载体/隐写图像
@@ -412,7 +414,7 @@ python -m PipeLine.cli extract --image PipeLine/Stego/example.png
 ```powershell
 python -m PipeLine.cli evaluate `
   --cover cover.png `
-  --stego PipeLine/Stego/example.png `
+  --stego ./Stego/example.png `
   --text "秘密信息"
 ```
 
@@ -422,7 +424,7 @@ python -m PipeLine.cli evaluate `
 python -m PipeLine.cli test
 ```
 
-批量测试读取 `PipeLine/Test/Cover/`，生成的隐写 PNG 保存到 `PipeLine/Test/Stego/`，逐图指标和汇总结果写入 [`Test/Reports/report.md`](Test/Reports/report.md)。随机 Payload 的种子、容量利用率、最大图像数量等由 `testing` 配置段控制。
+批量测试读取 `./Test/Cover/`，生成的隐写 PNG 保存到 `./Test/Stego/`，逐图指标和汇总结果写入 [`Test/Reports/report.md`](Test/Reports/report.md)。随机 Payload 的种子、容量利用率、最大图像数量等由 `testing` 配置段控制。
 
 当前测试配置使用：
 
@@ -447,9 +449,9 @@ python -m PipeLine.cli stability `
 生成器根据匹配 latent 的数值差异计算稳定性得分，并按对应图像规格压缩保存，例如：
 
 ```text
-PipeLine/Weights/stability_1024x1024.npz
-PipeLine/Weights/stability_1536x1024.npz
-PipeLine/Weights/stability_1024x1536.npz
+./Weights/stability_1024x1024.npz
+./Weights/stability_1536x1024.npz
+./Weights/stability_1024x1536.npz
 ```
 
 可用 `--max-samples` 限制参与统计的样本数，或用 `--output` 指定输出文件。转换旧的方形 `.pt` 稳定性缓存：
@@ -518,7 +520,7 @@ JPEG ECC 后平均值会忽略头部损坏而无法得到 Payload 的 `N/A` 样�
 单元测试和伪模型集成测试：
 
 ```powershell
-conda run -n base python -m pytest PipeLine/tests -q
+conda run -n base python -m pytest ./tests -q
 ```
 
 纯算法测试不会加载真实 VAE 权重。当前单元测试结果为 **41 passed**。完整批量测试会加载原生 VAE、改造编码器和 LPIPS 网络，并需要对应权重、稳定性策略以及足够的内存/显存：

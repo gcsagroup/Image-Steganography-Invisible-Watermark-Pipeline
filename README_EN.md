@@ -52,13 +52,13 @@ Embedding and extraction must use the same model weights, stability strategy, ch
 ## Project Structure
 
 ```text
-PipeLine/
+./
 ├── Config/
 │   └── config.yaml                 # Single bilingual configuration file
 ├── Weights/
 │   ├── vae_config.json             # Native VAE architecture
-│   ├── diffusion_pytorch_model.safetensors # Native VAE weights
-│   ├── encoder_final.pth           # Fine-tuned extraction encoder
+│   ├── StableDiffusion3VAE.safetensors # Native VAE weights
+│   ├── FineTurnEncoder.pth           # Fine-tuned extraction encoder
 │   ├── stability_*.npz             # Compressed stability maps
 ├── Stego/                          # Default stego PNG output
 ├── Test/
@@ -86,26 +86,26 @@ PipeLine/
 
 ## Model Weights and Responsibilities
 
-The production model files are stored in `PipeLine/Weights/` and loaded from there by default:
+The production model files are stored in `./Weights/` and loaded from there by default:
 
 ```text
-PipeLine/Weights/vae_config.json
-PipeLine/Weights/diffusion_pytorch_model.safetensors
-PipeLine/Weights/encoder_final.pth
+./Weights/vae_config.json
+./Weights/StableDiffusion3VAE.safetensors
+./Weights/FineTurnEncoder.pth
 ```
 
-Paths can be changed under `model.original_vae` and `model.modified_encoder` in `Config/config.yaml`. Relative paths are resolved from `PipeLine/`.
+Paths can be changed under `model.original_vae` and `model.modified_encoder` in `Config/config.yaml`. Relative paths are resolved from `./`.
 
 | Model | Files | Responsibility |
 | --- | --- | --- |
-| Native VAE | `vae_config.json` + `diffusion_pytorch_model.safetensors` | Encodes the cover RGB image into a latent before embedding and decodes the stego latent into a PNG afterward. |
-| Fine-tuned standalone encoder | `encoder_final.pth` | Re-encodes PNG/JPEG stego images for DCT decisions, header recovery, ECC decoding, and secret extraction. |
+| Native VAE | `vae_config.json` + `StableDiffusion3VAE.safetensors` | Encodes the cover RGB image into a latent before embedding and decodes the stego latent into a PNG afterward. |
+| Fine-tuned standalone encoder | `FineTurnEncoder.pth` | Re-encodes PNG/JPEG stego images for DCT decisions, header recovery, ECC decoding, and secret extraction. |
 
 ### Stored Precision and FP32 Upcasting
 
-Tensor-by-tensor inspection shows that all 244 tensors in `diffusion_pytorch_model.safetensors` are stored as **BF16**. BF16 is only the checkpoint storage format. The Pipeline constructs an FP32 model, upcasts the weights to FP32 at load time, and runs VAE inference in FP32 for the best currently supported result.
+Tensor-by-tensor inspection shows that all 244 tensors in `StableDiffusion3VAE.safetensors` are stored as **BF16**. BF16 is only the checkpoint storage format. The Pipeline constructs an FP32 model, upcasts the weights to FP32 at load time, and runs VAE inference in FP32 for the best currently supported result.
 
-The current `encoder_final.pth` contains 106 **FP32** tensors and is not stored as BF16. It is still loaded explicitly with `model.dtype: float32`. If a future extraction encoder is stored as BF16, it must likewise be upcast to FP32 before the FP32 benchmark claims in this document apply.
+The current `FineTurnEncoder.pth` contains 106 **FP32** tensors and is not stored as BF16. It is still loaded explicitly with `model.dtype: float32`. If a future extraction encoder is stored as BF16, it must likewise be upcast to FP32 before the FP32 benchmark claims in this document apply.
 
 The copied weights were checked against the original `Weights/` files with SHA-256 and are byte-identical.
 
@@ -113,9 +113,11 @@ The copied weights were checked against the original `Weights/` files with SHA-2
 
 A CUDA-capable PyTorch environment is recommended. The project has been tested in the local Conda `base` environment:
 
-```powershell
-conda activate base
-python -m pip install -r PipeLine/requirements.txt
+Run these commands from the repository root. Download both weights separately from the GitHub release after checking the [upstream license and provenance notes](WISPIO-MODEL-RIGHTS.md). To avoid loading the ALASKA2 map, use `analytic_band` for `stability.map_matching.strategy` and point `stability.output_dir` at an empty directory. Match the strategy on both ends and keep the original configuration for existing images.
+
+```sh
+python -m pip install -r requirements.txt
+gh release download VAE -R gcsagroup/Image-Steganography-Invisible-Watermark-Pipeline -D Weights
 ```
 
 Major dependencies include PyTorch, Diffusers, Safetensors, SciPy, Pillow, PyYAML, scikit-image, and LPIPS. Install a PyTorch build compatible with the local CUDA driver.
@@ -233,7 +235,7 @@ A stability score estimates how consistently a latent DCT position preserves its
 
 > **Dataset limitation of the bundled 1024×1024 map**
 >
-> `PipeLine/Weights/stability_1024x1024.npz` was computed from the **Alaska2 dataset**. Those source images have relatively limited resolution and quality, and their content, texture, and compression distributions may differ substantially from production images. The map is an experimental prior and fallback baseline, not a universal stability model.
+> `./Weights/stability_1024x1024.npz` was computed from the **Alaska2 dataset**. Those source images have relatively limited resolution and quality, and their content, texture, and compression distributions may differ substantially from production images. The map is an experimental prior and fallback baseline, not a universal stability model.
 >
 > Applying it directly to another domain—or interpolating it to a different resolution or aspect ratio—may select positions that are not actually stable for the target images. This can reduce PNG/JPEG extraction accuracy, increase header or payload CRC failures, and place stronger modifications in visually sensitive regions, reducing PSNR, SSIM, or LPIPS quality.
 
@@ -337,7 +339,7 @@ for attack in evaluation.jpeg_results:
     print(attack.quality, attack.raw_bit_accuracy, attack.post_ecc_bit_accuracy)
 ```
 
-Stego images are saved as PNG under `PipeLine/Stego/` by default to avoid extra lossy compression.
+Stego images are saved as PNG under `./Stego/` by default to avoid extra lossy compression.
 
 ### Staged Preprocessing
 
@@ -399,7 +401,7 @@ python -m PipeLine.cli embed --image cover.png --bits "0100100001101001"
 ### Extract
 
 ```powershell
-python -m PipeLine.cli extract --image PipeLine/Stego/example.png
+python -m PipeLine.cli extract --image ./Stego/example.png
 ```
 
 ### Evaluate an Existing Pair
@@ -407,7 +409,7 @@ python -m PipeLine.cli extract --image PipeLine/Stego/example.png
 ```powershell
 python -m PipeLine.cli evaluate `
   --cover cover.png `
-  --stego PipeLine/Stego/example.png `
+  --stego ./Stego/example.png `
   --text "secret message"
 ```
 
@@ -417,7 +419,7 @@ python -m PipeLine.cli evaluate `
 python -m PipeLine.cli test
 ```
 
-The runner reads `PipeLine/Test/Cover/`, writes PNGs to `PipeLine/Test/Stego/`, and writes per-image and aggregate metrics to [`Test/Reports/report.md`](Test/Reports/report.md).
+The runner reads `./Test/Cover/`, writes PNGs to `./Test/Stego/`, and writes per-image and aggregate metrics to [`Test/Reports/report.md`](Test/Reports/report.md).
 
 ```yaml
 testing:
@@ -440,9 +442,9 @@ python -m PipeLine.cli stability `
 The generator scores matching latent differences and saves compressed maps by image profile:
 
 ```text
-PipeLine/Weights/stability_1024x1024.npz
-PipeLine/Weights/stability_1536x1024.npz
-PipeLine/Weights/stability_1024x1536.npz
+./Weights/stability_1024x1024.npz
+./Weights/stability_1536x1024.npz
+./Weights/stability_1024x1536.npz
 ```
 
 Use `--max-samples` to limit samples or `--output` to select an output file. Convert a legacy square `.pt` cache with:
@@ -511,7 +513,7 @@ These are the last five files after sorting `Test/Cover` by name. Click an image
 Unit and fake-model integration tests:
 
 ```powershell
-conda run -n base python -m pytest PipeLine/tests -q
+conda run -n base python -m pytest ./tests -q
 ```
 
 The current result is **41 passed**. Full batch testing loads the real VAE, extraction encoder, and LPIPS network:
